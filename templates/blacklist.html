@@ -14,6 +14,7 @@
             </div>
             <div class="card-body">
                 <form method="POST" action="">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label for="name" class="form-label">姓名 *</label>
@@ -103,10 +104,12 @@
                                     {% endif %}
                                 </td>
                                 <td>
-                                    <a href="{{ url_for('toggle_blacklist', item_id=item.id) }}" 
-                                       class="btn btn-sm {{ 'btn-secondary' if item.is_active else 'btn-success' }}">
-                                        {{ '禁用' if item.is_active else '启用' }}
-                                    </a>
+                                    <form method="POST" action="{{ url_for('toggle_blacklist', item_id=item.id) }}" style="display: inline;" onsubmit="return confirm('确定要{{ '禁用' if item.is_active else '启用' }}此黑名单条目吗？');">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                                        <button type="submit" class="btn btn-sm {{ 'btn-secondary' if item.is_active else 'btn-success' }}">
+                                            {{ '禁用' if item.is_active else '启用' }}
+                                        </button>
+                                    </form>
                                 </td>
                             </tr>
                             {% endfor %}

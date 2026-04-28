@@ -28,7 +28,6 @@ login_manager.login_view = 'login'
 login_manager.login_message = '请先登录以访问此页面。'
 login_manager.session_protection = 'strong'
 
-LOGIN_ATTEMPTS = {}
 MAX_LOGIN_ATTEMPTS = 5
 LOGIN_LOCKOUT_TIME = 15
 
@@ -468,6 +467,9 @@ class VisitorAppointmentForm(FlaskForm):
         if visitor_phone.data and not validate_phone(visitor_phone.data):
             raise ValidationError('请输入有效的手机号码。')
 
+class ActionForm(FlaskForm):
+    submit = SubmitField('确认')
+
 def create_database():
     with app.app_context():
         db.create_all()
@@ -532,12 +534,11 @@ def index():
         AccessLog.access_time >= datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     ).count()
     
-    active_temp_passwords = TempPassword.query.filter(
-        TempPassword.is_valid() == True,
-        TempPassword.user_id == current_user.id
-    ).count() if not current_user.is_admin() else TempPassword.query.filter(
-        TempPassword.is_valid() == True
-    ).count()
+    if current_user.is_admin():
+        all_temp_passwords = TempPassword.query.all()
+    else:
+        all_temp_passwords = TempPassword.query.filter_by(user_id=current_user.id).all()
+    active_temp_passwords = sum(1 for tp in all_temp_passwords if tp.is_valid())
     
     pending_appointments = VisitorAppointment.query.filter_by(
         status='pending'
@@ -626,7 +627,7 @@ def login():
         db.session.commit()
         
         next_page = request.args.get('next')
-        if not next_page or url_parse(next_page).netloc != '':
+        if not next_page or urlparse(next_page).netloc != '':
             next_page = url_for('index')
         
         flash(f'欢迎回来, {user.full_name}!', 'success')
@@ -684,7 +685,7 @@ def users():
     users = User.query.order_by(User.created_at.desc()).all()
     return render_template('users.html', title='用户管理', users=users)
 
-@app.route('/users/<int:user_id>/toggle_active')
+@app.route('/users/<int:user_id>/toggle_active', methods=['POST'])
 @admin_required
 def toggle_user_active(user_id):
     user = User.query.get_or_404(user_id)
@@ -704,7 +705,7 @@ def toggle_user_active(user_id):
     flash(f'用户 {user.full_name} {status}。', 'success')
     return redirect(url_for('users'))
 
-@app.route('/users/<int:user_id>/unlock')
+@app.route('/users/<int:user_id>/unlock', methods=['POST'])
 @admin_required
 def unlock_user(user_id):
     user = User.query.get_or_404(user_id)
@@ -845,7 +846,7 @@ def temp_passwords():
                           temp_passwords=temp_passwords_list, 
                           form=form)
 
-@app.route('/temp_passwords/<int:password_id>/revoke')
+@app.route('/temp_passwords/<int:password_id>/revoke', methods=['POST'])
 @login_required
 def revoke_temp_password(password_id):
     temp_password = TempPassword.query.get_or_404(password_id)
@@ -957,7 +958,7 @@ def visitor_appointments():
                           appointments=appointments, 
                           today=datetime.now().date())
 
-@app.route('/visitor_appointments/<int:appointment_id>/approve')
+@app.route('/visitor_appointments/<int:appointment_id>/approve', methods=['POST'])
 @admin_required
 def approve_visitor(appointment_id):
     appointment = VisitorAppointment.query.get_or_404(appointment_id)
@@ -969,6 +970,7 @@ def approve_visitor(appointment_id):
     try:
         appointment.status = 'approved'
         appointment.approved_by = current_user.id
+        password_plain = None
         
         default_device = Device.query.filter_by(device_type='door').first()
         if default_device:
@@ -999,7 +1001,10 @@ def approve_visitor(appointment_id):
                         current_user.id, get_client_ip(), 
                         f'Visitor appointment for {appointment.visitor_name} approved by {current_user.username}')
         
-        flash(f'访客 {appointment.visitor_name} 的预约已批准。临时密码: {password_plain if default_device else "未生成"}', 'success')
+        flash_msg = f'访客 {appointment.visitor_name} 的预约已批准。'
+        if password_plain:
+            flash_msg += f' 临时密码: {password_plain}'
+        flash(flash_msg, 'success')
     except Exception as e:
         db.session.rollback()
         log_system_event('ERROR', 'Visitor', 'Approval Failed', 
@@ -1009,7 +1014,7 @@ def approve_visitor(appointment_id):
     
     return redirect(url_for('visitor_appointments'))
 
-@app.route('/visitor_appointments/<int:appointment_id>/reject')
+@app.route('/visitor_appointments/<int:appointment_id>/reject', methods=['POST'])
 @admin_required
 def reject_visitor(appointment_id):
     appointment = VisitorAppointment.query.get_or_404(appointment_id)
@@ -1167,7 +1172,7 @@ def blacklist():
     blacklist_items = Blacklist.query.order_by(Blacklist.added_at.desc()).all()
     return render_template('blacklist.html', title='黑名单管理', blacklist=blacklist_items)
 
-@app.route('/blacklist/<int:item_id>/toggle')
+@app.route('/blacklist/<int:item_id>/toggle', methods=['POST'])
 @admin_required
 def toggle_blacklist(item_id):
     item = Blacklist.query.get_or_404(item_id)

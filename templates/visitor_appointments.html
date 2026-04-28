@@ -14,6 +14,7 @@
             </div>
             <div class="card-body">
                 <form method="POST" action="">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label for="visitor_name" class="form-label">访客姓名 *</label>
@@ -109,7 +110,7 @@
                                 </td>
                                 <td>
                                     {% if apt.temp_password_id and apt.temp_password_ref %}
-                                        <code>{{ apt.temp_password_ref.password }}</code>
+                                        <code>{{ apt.temp_password_ref.password_plain }}</code>
                                     {% else %}
                                         <span class="text-muted">-</span>
                                     {% endif %}
@@ -119,8 +120,14 @@
                                 <td>
                                     {% if apt.status == 'pending' %}
                                     <div class="btn-group btn-group-sm">
-                                        <a href="{{ url_for('approve_visitor', appointment_id=apt.id) }}" class="btn btn-success">批准</a>
-                                        <a href="{{ url_for('reject_visitor', appointment_id=apt.id) }}" class="btn btn-danger">拒绝</a>
+                                        <form method="POST" action="{{ url_for('approve_visitor', appointment_id=apt.id) }}" style="display: inline;" onsubmit="return confirm('确定要批准此访客预约吗？');">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                                            <button type="submit" class="btn btn-success">批准</button>
+                                        </form>
+                                        <form method="POST" action="{{ url_for('reject_visitor', appointment_id=apt.id) }}" style="display: inline;" onsubmit="return confirm('确定要拒绝此访客预约吗？');">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                                            <button type="submit" class="btn btn-danger">拒绝</button>
+                                        </form>
                                     </div>
                                     {% else %}
                                     <span class="text-muted">-</span>

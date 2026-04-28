@@ -112,25 +112,27 @@
                             <small>{{ user.created_at|datetime_format }}</small>
                         </td>
                         <td>
+                            {% if user.username != 'admin' %}
                             <div class="btn-group btn-group-sm">
-                                {% if user.username != 'admin' %}
-                                    {% if user.is_locked() %}
-                                    <a href="{{ url_for('unlock_user', user_id=user.id) }}" 
-                                       class="btn btn-success"
-                                       title="解锁账户">
+                                {% if user.is_locked() %}
+                                <form method="POST" action="{{ url_for('unlock_user', user_id=user.id) }}" style="display: inline;" onsubmit="return confirm('确定要解锁此账户吗？');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                                    <button type="submit" class="btn btn-success" title="解锁账户">
                                         <i class="bi bi-unlock"></i> 解锁
-                                    </a>
-                                    {% endif %}
-                                    <a href="{{ url_for('toggle_user_active', user_id=user.id) }}" 
-                                       class="btn {{ 'btn-danger' if user.is_active else 'btn-success' }}"
-                                       title="{{ '禁用账户' if user.is_active else '启用账户' }}">
+                                    </button>
+                                </form>
+                                {% endif %}
+                                <form method="POST" action="{{ url_for('toggle_user_active', user_id=user.id) }}" style="display: inline;" onsubmit="return confirm('确定要{{ '禁用' if user.is_active else '启用' }}此账户吗？');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                                    <button type="submit" class="btn {{ 'btn-danger' if user.is_active else 'btn-success' }}" title="{{ '禁用账户' if user.is_active else '启用账户' }}">
                                         <i class="bi {{ 'bi-x-circle' if user.is_active else 'bi-check-circle' }}"></i> 
                                         {{ '禁用' if user.is_active else '启用' }}
-                                    </a>
-                                {% else %}
-                                    <span class="text-muted">不可操作</span>
-                                {% endif %}
+                                    </button>
+                                </form>
                             </div>
+                            {% else %}
+                                <span class="text-muted">不可操作</span>
+                            {% endif %}
                         </td>
                     </tr>
                     {% endfor %}

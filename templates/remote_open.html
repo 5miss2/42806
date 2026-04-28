@@ -14,6 +14,7 @@
             <div class="card-body">
                 {% if devices %}
                 <form method="POST" action="">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                     <div class="mb-3">
                         <label for="device_id" class="form-label">选择设备</label>
                         <select class="form-select" id="device_id" name="device_id" required>
