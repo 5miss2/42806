@@ -6,8 +6,19 @@
 
 {% block content %}
 <div class="card">
-    <div class="card-header">
-        <i class="bi bi-people"></i> 用户列表
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-people"></i> 用户列表</span>
+        <div class="btn-group">
+            <span class="badge bg-success me-2">
+                启用: {{ users|selectattr('is_active')|list|length }}
+            </span>
+            <span class="badge bg-danger me-2">
+                禁用: {{ users|rejectattr('is_active')|list|length }}
+            </span>
+            <span class="badge bg-warning">
+                锁定: {{ users|selectattr('is_locked')|list|length }}
+            </span>
+        </div>
     </div>
     <div class="card-body">
         {% if users %}
@@ -21,15 +32,22 @@
                         <th>电话</th>
                         <th>房间号</th>
                         <th>角色</th>
-                        <th>状态</th>
+                        <th>账户状态</th>
+                        <th>登录尝试</th>
+                        <th>最后登录</th>
                         <th>注册时间</th>
                         <th>操作</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for user in users %}
-                    <tr>
-                        <td>{{ user.username }}</td>
+                    <tr class="{% if not user.is_active or user.is_locked() %}table-light text-muted{% endif %}">
+                        <td>
+                            <strong>{{ user.username }}</strong>
+                            {% if user.username == 'admin' %}
+                            <span class="badge bg-primary ms-1">系统</span>
+                            {% endif %}
+                        </td>
                         <td>{{ user.full_name }}</td>
                         <td>{{ user.email }}</td>
                         <td>{{ user.phone or '-' }}</td>
@@ -46,22 +64,73 @@
                             {% endif %}
                         </td>
                         <td>
-                            {% if user.is_active %}
-                                <span class="badge bg-success">启用</span>
+                            {% if user.is_locked() %}
+                                <span class="badge bg-warning" data-bs-toggle="tooltip" title="锁定至: {{ user.locked_until|datetime_format }}">
+                                    <i class="bi bi-lock"></i> 已锁定
+                                </span>
+                            {% elif user.is_active %}
+                                <span class="badge bg-success">
+                                    <i class="bi bi-check-circle"></i> 启用
+                                </span>
                             {% else %}
-                                <span class="badge bg-danger">禁用</span>
+                                <span class="badge bg-danger">
+                                    <i class="bi bi-x-circle"></i> 禁用
+                                </span>
                             {% endif %}
                         </td>
-                        <td>{{ user.created_at|datetime_format }}</td>
                         <td>
-                            {% if user.username != 'admin' %}
-                            <a href="{{ url_for('toggle_user_active', user_id=user.id) }}" 
-                               class="btn btn-sm {{ 'btn-danger' if user.is_active else 'btn-success' }}">
-                                {{ '禁用' if user.is_active else '启用' }}
-                            </a>
+                            {% if user.login_attempts and user.login_attempts > 0 %}
+                            <div class="progress" style="height: 20px; width: 100px;">
+                                {% set attempt_percent = (user.login_attempts / 5 * 100) %}
+                                <div class="progress-bar 
+                                    {% if attempt_percent >= 100 %}bg-danger
+                                    {% elif attempt_percent >= 60 %}bg-warning
+                                    {% else %}bg-info{% endif %}" 
+                                    role="progressbar" 
+                                    style="width: {{ attempt_percent }}%;"
+                                    aria-valuenow="{{ user.login_attempts }}" 
+                                    aria-valuemin="0" 
+                                    aria-valuemax="5">
+                                    {{ user.login_attempts }}/5
+                                </div>
+                            </div>
                             {% else %}
                             <span class="text-muted">-</span>
                             {% endif %}
+                        </td>
+                        <td>
+                            {% if user.last_login_at %}
+                            <small>{{ user.last_login_at|datetime_format }}</small>
+                            {% if user.last_login_ip %}
+                            <br><small class="text-muted">IP: {{ user.last_login_ip }}</small>
+                            {% endif %}
+                            {% else %}
+                            <span class="text-muted">从未登录</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <small>{{ user.created_at|datetime_format }}</small>
+                        </td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                {% if user.username != 'admin' %}
+                                    {% if user.is_locked() %}
+                                    <a href="{{ url_for('unlock_user', user_id=user.id) }}" 
+                                       class="btn btn-success"
+                                       title="解锁账户">
+                                        <i class="bi bi-unlock"></i> 解锁
+                                    </a>
+                                    {% endif %}
+                                    <a href="{{ url_for('toggle_user_active', user_id=user.id) }}" 
+                                       class="btn {{ 'btn-danger' if user.is_active else 'btn-success' }}"
+                                       title="{{ '禁用账户' if user.is_active else '启用账户' }}">
+                                        <i class="bi {{ 'bi-x-circle' if user.is_active else 'bi-check-circle' }}"></i> 
+                                        {{ '禁用' if user.is_active else '启用' }}
+                                    </a>
+                                {% else %}
+                                    <span class="text-muted">不可操作</span>
+                                {% endif %}
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}
@@ -74,6 +143,63 @@
             <p class="mt-2">暂无用户</p>
         </div>
         {% endif %}
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-shield-lock"></i> 安全说明
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li class="mb-2">
+                        <i class="bi bi-info-circle text-info"></i> 
+                        <strong>账户锁定：</strong>连续5次登录失败后，账户将被锁定15分钟
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-info-circle text-info"></i> 
+                        <strong>管理员账户：</strong>admin账户不可被禁用，但可以被锁定
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-info-circle text-info"></i> 
+                        <strong>密码策略：</strong>密码至少8位，需包含大小写字母和数字
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-info-circle text-info"></i> 
+                        <strong>登录追踪：</strong>系统记录每次登录的时间和IP地址
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-lightbulb"></i> 操作说明
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success"></i> 
+                        <strong>启用/禁用：</strong>禁用后用户无法登录，可随时重新启用
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success"></i> 
+                        <strong>解锁账户：</strong>账户因登录失败被锁定后，可手动提前解锁
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success"></i> 
+                        <strong>登录尝试：</strong>显示当前连续失败的登录尝试次数
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success"></i> 
+                        <strong>审计日志：</strong>所有账户操作都会记录到系统日志
+                    </li>
+                </ul>
+            </div>
+        </div>
     </div>
 </div>
 {% endblock %}
