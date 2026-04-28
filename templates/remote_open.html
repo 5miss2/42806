@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}远程开门 - 楼宇对讲与门禁管理系统{% endblock %}
+
+{% block page_title %}远程开门{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-6 offset-md-3">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-unlock"></i> 远程开门
+            </div>
+            <div class="card-body">
+                {% if devices %}
+                <form method="POST" action="">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <div class="mb-3">
+                        <label for="device_id" class="form-label">选择设备</label>
+                        <select class="form-select" id="device_id" name="device_id" required>
+                            <option value="">请选择要打开的门禁设备</option>
+                            {% for device in devices %}
+                            <option value="{{ device.id }}" {% if not device.is_online() %}disabled{% endif %}>
+                                {{ device.name }} - {{ device.location or '位置未知' }}
+                                {% if device.is_online() %}
+                                    <span class="text-success">(在线)</span>
+                                {% else %}
+                                    <span class="text-danger">(离线)</span>
+                                {% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text">
+                            <i class="bi bi-info-circle"></i> 只有在线设备可以远程开门
+                        </div>
+                    </div>
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="bi bi-unlock-fill"></i> 远程开门
+                        </button>
+                    </div>
+                </form>
+                {% else %}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-gear" style="font-size: 3rem;"></i>
+                    <p class="mt-2">暂无可用的门禁设备</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-lightbulb"></i> 使用说明
+            </div>
+            <div class="card-body">
+                <ul>
+                    <li>选择要打开的门禁设备，点击"远程开门"按钮即可打开对应门禁</li>
+                    <li>系统会自动记录开门操作，包括开门人、开门时间和设备信息</li>
+                    <li>只有在线状态的设备才可以远程开门</li>
+                    <li>所有远程开门操作都会被记录到系统日志中</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

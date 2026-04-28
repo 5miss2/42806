@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+
+{% block title %}访客预约 - 楼宇对讲与门禁管理系统{% endblock %}
+
+{% block page_title %}访客预约{% endblock %}
+
+{% block content %}
+<!-- 新建访客预约表单 -->
+<div class="row mb-4">
+    <div class="col-md-8 offset-md-2">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-person-plus"></i> 新增访客预约
+            </div>
+            <div class="card-body">
+                <form method="POST" action="">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="visitor_name" class="form-label">访客姓名 *</label>
+                            <input type="text" class="form-control" id="visitor_name" name="visitor_name" required placeholder="请输入访客姓名">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="visitor_phone" class="form-label">联系电话</label>
+                            <input type="tel" class="form-control" id="visitor_phone" name="visitor_phone" placeholder="请输入联系电话">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="visitor_id_card" class="form-label">身份证号</label>
+                            <input type="text" class="form-control" id="visitor_id_card" name="visitor_id_card" placeholder="请输入身份证号">
+                            <div class="form-text">
+                                <i class="bi bi-info-circle"></i> 系统会自动检查访客是否在黑名单中
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="purpose" class="form-label">来访目的</label>
+                            <input type="text" class="form-control" id="purpose" name="purpose" placeholder="如：亲友探访、商务洽谈等">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label for="visit_date" class="form-label">来访日期 *</label>
+                            <input type="date" class="form-control" id="visit_date" name="visit_date" required min="{{ today }}">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="start_time" class="form-label">开始时间 *</label>
+                            <input type="time" class="form-control" id="start_time" name="start_time" required>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="end_time" class="form-label">结束时间 *</label>
+                            <input type="time" class="form-control" id="end_time" name="end_time" required>
+                        </div>
+                    </div>
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="bi bi-send"></i> 提交预约申请
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 访客预约列表 -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-list"></i> 预约记录
+            </div>
+            <div class="card-body">
+                {% if appointments %}
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>访客姓名</th>
+                                <th>联系电话</th>
+                                <th>来访目的</th>
+                                <th>来访日期</th>
+                                <th>时间</th>
+                                <th>状态</th>
+                                <th>临时密码</th>
+                                {% if current_user.is_admin() %}
+                                <th>预约业主</th>
+                                <th>操作</th>
+                                {% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for apt in appointments %}
+                            <tr>
+                                <td>{{ apt.visitor_name }}</td>
+                                <td>{{ apt.visitor_phone or '-' }}</td>
+                                <td>{{ apt.purpose or '-' }}</td>
+                                <td>{{ apt.visit_date.strftime('%Y-%m-%d') }}</td>
+                                <td>{{ apt.start_time.strftime('%H:%M') }} - {{ apt.end_time.strftime('%H:%M') }}</td>
+                                <td>
+                                    <span class="badge bg-{{ apt.status|status_badge }}">
+                                        {% if apt.status == 'pending' %}待审批
+                                        {% elif apt.status == 'approved' %}已批准
+                                        {% elif apt.status == 'rejected' %}已拒绝
+                                        {% elif apt.status == 'completed' %}已完成
+                                        {% elif apt.status == 'cancelled' %}已取消
+                                        {% else %}{{ apt.status }}
+                                        {% endif %}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if apt.temp_password_id and apt.temp_password_ref %}
+                                        <code>{{ apt.temp_password_ref.password_plain }}</code>
+                                    {% else %}
+                                        <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                                {% if current_user.is_admin() %}
+                                <td>{{ apt.resident.full_name if apt.resident else '-' }}</td>
+                                <td>
+                                    {% if apt.status == 'pending' %}
+                                    <div class="btn-group btn-group-sm">
+                                        <form method="POST" action="{{ url_for('approve_visitor', appointment_id=apt.id) }}" style="display: inline;" onsubmit="return confirm('确定要批准此访客预约吗？');">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                                            <button type="submit" class="btn btn-success">批准</button>
+                                        </form>
+                                        <form method="POST" action="{{ url_for('reject_visitor', appointment_id=apt.id) }}" style="display: inline;" onsubmit="return confirm('确定要拒绝此访客预约吗？');">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                                            <button type="submit" class="btn btn-danger">拒绝</button>
+                                        </form>
+                                    </div>
+                                    {% else %}
+                                    <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                                {% endif %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-person-badge" style="font-size: 3rem;"></i>
+                    <p class="mt-2">暂无访客预约记录</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-lightbulb"></i> 使用说明
+            </div>
+            <div class="card-body">
+                <ul>
+                    <li>填写访客信息后提交预约申请，等待管理员审批</li>
+                    <li>系统会自动检查访客是否在黑名单中，黑名单人员无法预约</li>
+                    <li>预约批准后，系统会自动生成临时密码供访客使用</li>
+                    <li>临时密码的有效期与预约时间一致</li>
+                    <li>业主可以查看自己提交的所有预约记录</li>
+                    <li>管理员可以审批所有预约申请</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
