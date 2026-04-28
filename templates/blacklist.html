@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}黑名单管理 - 楼宇对讲与门禁管理系统{% endblock %}
+
+{% block page_title %}黑名单管理{% endblock %}
+
+{% block content %}
+<!-- 新增黑名单表单 -->
+<div class="row mb-4">
+    <div class="col-md-8 offset-md-2">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-person-x"></i> 添加黑名单
+            </div>
+            <div class="card-body">
+                <form method="POST" action="">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="name" class="form-label">姓名 *</label>
+                            <input type="text" class="form-control" id="name" name="name" required placeholder="请输入姓名">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="phone" class="form-label">联系电话</label>
+                            <input type="tel" class="form-control" id="phone" name="phone" placeholder="请输入联系电话">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="id_card" class="form-label">身份证号</label>
+                            <input type="text" class="form-control" id="id_card" name="id_card" placeholder="请输入身份证号">
+                            <div class="form-text">
+                                <i class="bi bi-info-circle"></i> 身份证号用于访客预约时的黑名单检查
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="expires_at" class="form-label">过期时间</label>
+                            <input type="datetime-local" class="form-control" id="expires_at" name="expires_at">
+                            <div class="form-text">
+                                <i class="bi bi-info-circle"></i> 不填则表示永久有效
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="reason" class="form-label">列入原因 *</label>
+                        <textarea class="form-control" id="reason" name="reason" rows="3" required placeholder="请详细说明列入黑名单的原因"></textarea>
+                    </div>
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-danger btn-lg">
+                            <i class="bi bi-ban"></i> 添加到黑名单
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 黑名单列表 -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-list"></i> 黑名单列表
+            </div>
+            <div class="card-body">
+                {% if blacklist %}
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>姓名</th>
+                                <th>身份证号</th>
+                                <th>联系电话</th>
+                                <th>列入原因</th>
+                                <th>添加人</th>
+                                <th>添加时间</th>
+                                <th>过期时间</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in blacklist %}
+                            <tr>
+                                <td>{{ item.name }}</td>
+                                <td>{{ item.id_card or '-' }}</td>
+                                <td>{{ item.phone or '-' }}</td>
+                                <td>{{ item.reason }}</td>
+                                <td>{{ item.added_by_user.full_name if item.added_by_user else '-' }}</td>
+                                <td>{{ item.added_at|datetime_format }}</td>
+                                <td>
+                                    {% if item.expires_at %}
+                                        {{ item.expires_at|datetime_format }}
+                                    {% else %}
+                                        <span class="text-muted">永久</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if item.is_valid() %}
+                                        <span class="badge bg-danger">有效</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">无效</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('toggle_blacklist', item_id=item.id) }}" 
+                                       class="btn btn-sm {{ 'btn-secondary' if item.is_active else 'btn-success' }}">
+                                        {{ '禁用' if item.is_active else '启用' }}
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-ban" style="font-size: 3rem;"></i>
+                    <p class="mt-2">暂无黑名单记录</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-lightbulb"></i> 使用说明
+            </div>
+            <div class="card-body">
+                <ul>
+                    <li>黑名单用于管理禁止进入楼宇的人员</li>
+                    <li>添加黑名单时需要填写姓名和列入原因，身份证号和电话为选填</li>
+                    <li>身份证号用于访客预约时的自动检查，黑名单人员无法提交预约</li>
+                    <li>可以设置过期时间，过期后黑名单自动失效</li>
+                    <li>也可以手动禁用或启用黑名单条目</li>
+                    <li>所有黑名单操作都会记录操作人信息</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
