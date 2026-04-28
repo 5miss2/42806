@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+
+{% block title %}仪表板 - 楼宇对讲与门禁管理系统{% endblock %}
+
+{% block page_title %}仪表板{% endblock %}
+
+{% block content %}
+<!-- 统计卡片 -->
+<div class="row mb-4">
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card card-stat card-stat-primary h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                            业主总数
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_users }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-people-fill text-gray-300" style="font-size: 2rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card card-stat card-stat-success h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                            设备总数
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_devices }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-gear-fill text-gray-300" style="font-size: 2rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card card-stat card-stat-warning h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                            在线设备
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ online_devices }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-wifi text-gray-300" style="font-size: 2rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card card-stat card-stat-info h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                            今日开门次数
+                        </div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ today_access }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-unlock-fill text-gray-300" style="font-size: 2rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 快捷操作 -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-lightning-charge"></i> 快捷操作
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3 mb-3">
+                        <a href="{{ url_for('remote_open') }}" class="btn btn-primary btn-lg btn-block">
+                            <i class="bi bi-unlock"></i><br>远程开门
+                        </a>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <a href="{{ url_for('temp_passwords') }}" class="btn btn-success btn-lg btn-block">
+                            <i class="bi bi-key"></i><br>临时密码
+                        </a>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <a href="{{ url_for('visitor_appointments') }}" class="btn btn-warning btn-lg btn-block">
+                            <i class="bi bi-person-badge"></i><br>访客预约
+                        </a>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <a href="{{ url_for('access_logs') }}" class="btn btn-info btn-lg btn-block">
+                            <i class="bi bi-journal-text"></i><br>开门记录
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 最近开门记录 -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-clock-history"></i> 最近开门记录
+                <a href="{{ url_for('access_logs') }}" class="btn btn-sm btn-outline-primary float-end">查看全部</a>
+            </div>
+            <div class="card-body">
+                {% if recent_logs %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>时间</th>
+                                <th>用户</th>
+                                <th>设备</th>
+                                <th>开门方式</th>
+                                <th>状态</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for log in recent_logs %}
+                            <tr>
+                                <td>{{ log.access_time|datetime_format }}</td>
+                                <td>{{ log.user.full_name if log.user else '未知' }}</td>
+                                <td>{{ log.device.name if log.device else '未知设备' }}</td>
+                                <td>
+                                    {% if log.access_method == 'card' %}
+                                        <span class="badge bg-primary">刷卡</span>
+                                    {% elif log.access_method == 'password' %}
+                                        <span class="badge bg-success">密码</span>
+                                    {% elif log.access_method == 'face' %}
+                                        <span class="badge bg-info">人脸</span>
+                                    {% elif log.access_method == 'remote' %}
+                                        <span class="badge bg-warning">远程</span>
+                                    {% elif log.access_method == 'app' %}
+                                        <span class="badge bg-secondary">APP</span>
+                                    {% else %}
+                                        <span class="badge bg-light">{{ log.access_method }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="badge bg-{{ log.access_status|status_badge }}">
+                                        {% if log.access_status == 'success' %}成功
+                                        {% elif log.access_status == 'denied' %}拒绝
+                                        {% elif log.access_status == 'failed' %}失败
+                                        {% else %}{{ log.access_status }}
+                                        {% endif %}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-inbox" style="font-size: 3rem;"></i>
+                    <p class="mt-2">暂无开门记录</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
